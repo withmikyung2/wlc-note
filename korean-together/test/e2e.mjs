@@ -95,61 +95,43 @@ const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, l
 const page = await ctx.newPage();
 watch(page, 'learner');
 globalThis.__page = page;
-await step('홈: 8개 영역 표시 + 가짜 사업자정보 없음(등록 예정)', async () => {
+await step('홈: 첫 화면·과정 3개·신청 3단계·FAQ만 표시 + 가짜 사업자정보 없음(등록 예정)', async () => {
   await page.goto(base + '/');
   await page.waitForSelector('#hero-title');
-  for (const id of ['h-purpose', 'h-reco', 'h-how', 'h-teacher', 'h-sched', 'h-faq', 'h-contact']) assert.ok(await page.$('#' + id), id);
+  for (const id of ['h-courses', 'h-how', 'h-faq']) assert.ok(await page.$('#' + id), id);
+  for (const id of ['h-reco', 'h-teacher', 'h-sched', 'h-contact']) assert.equal(await page.$('#' + id), null, id + ' 제거됨');
+  assert.equal(await page.$$eval('.course-card', (c) => c.length), 3, '공개 과정 3개');
+  assert.equal(await page.$$eval('.flow li', (l) => l.length), 3, '신청 3단계');
+  assert.deepEqual(await page.$$eval('.nav a', (a) => a.map((x) => x.textContent.trim())), ['과정', '신청 방법', '문의·FAQ']);
   assert.ok((await page.textContent('footer')).includes('등록 예정'));
-  await page.screenshot({ path: path.join(shotDir, 'home-ko.png') });
+  await page.screenshot({ path: path.join(shotDir, 'home-ko.png'), fullPage: true });
 });
-await step('과정 추천: 수준·목적·속도 선택 → 결과 + 학습 안내용 표시', async () => {
-  await page.check('#home-form input[name=level][value="0"]', { force: true });
-  await page.check('#home-form input[name=purpose][value="travel"]', { force: true });
-  await page.check('#home-form input[name=pace][value="slow"]', { force: true });
-  await page.click('#home-form button[type=submit]');
-  const txt = await page.textContent('#home-result');
-  assert.ok(txt.includes('한글 첫걸음'));
-  assert.ok(txt.includes('공식 한국어 능력 인증이나 시험 성적이 아닙니다'));
-});
-await step('과정 상세: 필수 항목 13개 + 미정 가격은 ‘추후 안내’', async () => {
+await step('과정 상세: 요약 4칸 + 미정 가격은 ‘추후 안내’ + 일정 없으면 신청 불가 안내', async () => {
   await page.goto(base + '/#/courses/everyday-korean');
-  await page.waitForSelector('dl.facts');
-  assert.equal(await page.$$eval('dl.facts dt', (d) => d.length), 13);
-  assert.ok((await page.textContent('dl.facts')).includes('추후 안내'));
-  assert.ok(await page.$('button[disabled][aria-describedby="why-blocked"]'), '미정 과정은 신청 버튼 비활성');
+  await page.waitForSelector('.quick');
+  assert.equal(await page.$$eval('.quick > div', (d) => d.length), 4);
+  assert.ok((await page.textContent('.quick')).includes('추후 안내'));
+  assert.ok(await page.$('#why-blocked'), '신청할 수 없는 이유 표시');
+  assert.equal(await page.$('a.btn[href^="#/apply?course=everyday-korean"]'), null, '미정 과정은 신청 버튼 없음');
+  assert.ok((await page.textContent('details.more')).includes('환불'), '자세한 정보에 환불 기준');
 });
-await step('무료 체험: 6단계 진행, 반복 재생 선택, 음성 지원 여부 안내, 확인 문제', async () => {
+await step('무료 체험·추천·쉬운 화면은 제거됨 (#/trial → 404)', async () => {
   await page.goto(base + '/#/trial');
-  await page.fill('#trial-name', '마리아');
-  await page.click('[data-act=trialNext]');
-  await page.click('[data-act=trialNext]');
-  await page.waitForSelector('#trial-repeat');
-  await page.selectOption('#trial-repeat', '3');
-  await page.waitForFunction(() => /한국어 음성/.test(document.querySelector('#trial [role=status]')?.textContent || ''));
-  assert.ok((await page.textContent('#trial')).includes('저는 마리아입니다.'));
-  await page.click('[data-act=trialNext]');
-  await page.click('[data-act=trialSaid] >> nth=0');
-  await page.click('[data-act=trialNext]');
-  await page.check('input[data-quiz="0"][value="0"]', { force: true });
-  assert.ok((await page.textContent('#trial fieldset')).includes('정답'));
-  await page.click('[data-act=trialNext]');
-  assert.ok((await page.textContent('#trial')).includes('학습 안내용'));
+  await page.waitForSelector('h1');
+  assert.equal((await page.textContent('h1')).trim(), '404');
+  assert.equal(await page.$('[data-act=easy]'), null);
 });
-await step('큰 글씨·쉬운 화면: 기본 20px → 24px, 메뉴 3개로 축소', async () => {
-  const before = await page.evaluate(() => getComputedStyle(document.body).fontSize);
-  assert.equal(before, '20px');
+await step('큰 글씨: 기본 18px → 22px', async () => {
+  await page.goto(base + '/');
+  await page.waitForSelector('#hero-title');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).fontSize), '18px');
   await page.click('[data-act=large]');
-  assert.equal(await page.evaluate(() => getComputedStyle(document.body).fontSize), '24px');
-  await page.click('[data-act=easy]');
-  assert.equal(await page.isVisible('.nav'), false);
-  assert.equal(await page.$$eval('.easy-nav a', (a) => a.filter((x) => x.offsetParent).length), 3);
-  await page.screenshot({ path: path.join(shotDir, 'easy-large.png') });
-  await page.click('[data-act=easy]');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).fontSize), '22px');
   await page.click('[data-act=large]');
 });
 await step('수업 신청: 과정 → 일정(현지 시간 표시) → 가입 → 신청 정보', async () => {
   await page.goto(base + '/#/courses/hangul-first-steps');
-  await page.waitForSelector('dl.facts');
+  await page.waitForSelector('.quick');
   assert.ok((await page.textContent('main')).includes('America/New_York'), '학습자 현지 시간 표시');
   await page.click('a.btn[href^="#/apply?course=hangul-first-steps&section="]');
   await page.waitForSelector('#apply-su-email');
@@ -245,7 +227,7 @@ await step('다른 학습자 브라우저에서 첫 학습자 주문 조회 차�
 await step('모바일(390px): 가로 스크롤 없음, 큰 버튼, 메뉴·신청 화면 표시', async () => {
   const m = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'en-US' });
   watch(m, 'mobile');
-  for (const r of ['/', '/#/courses/hangul-first-steps', '/#/trial', '/#/apply', '/#/help']) {
+  for (const r of ['/', '/#/courses', '/#/courses/hangul-first-steps', '/#/how', '/#/apply', '/#/help']) {
     await m.goto(base + r);
     await m.waitForSelector('h1');
     const sw = await m.evaluate(() => document.documentElement.scrollWidth);

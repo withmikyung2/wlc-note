@@ -78,6 +78,7 @@ test('공개 정보: 미정 가격·일정은 결제 불가, 화상 링크 비�
   const b = await pub('GET', '/api/public/bootstrap');
   const daily = b.courses.find((c) => c.slug === 'everyday-korean');
   assert.equal(daily.price, null);
+  assert.deepEqual(b.courses.map((c) => c.slug), ['hangul-first-steps', 'everyday-korean', 'campus-work-life'], '공개 과정은 3개');
   assert.equal(b.settings.org_name, '');
   assert.equal(b.payment.live, false);
   const hangul = b.courses.find((c) => c.id === courseId);

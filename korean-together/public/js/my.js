@@ -75,7 +75,7 @@ function favoritesBlock() {
       <span><strong lang="ko">${esc(f.phrase)}</strong> <span class="muted">${esc(f.meaning)}</span></span>
       ${f.local ? `<button class="btn small outline" type="button" data-act="favSync" data-phrase="${esc(f.phrase)}" data-meaning="${esc(f.meaning)}">${esc(t('save'))}</button>`
         : `<button class="btn small ghost" type="button" data-act="favDelete" data-id="${f.id}" aria-label="Delete ${esc(f.phrase)}">✕</button>`}</li>`).join('')}</ul>`
-      : `<p class="muted">${esc(t('none_yet'))} <a href="#/trial">${esc(t('nav_trial'))}</a></p>`}</div>`;
+      : `<p class="muted">${esc(t('none_yet'))} <a href="#/courses">${esc(t('nav_courses'))}</a></p>`}</div>`;
 }
 
 function ordersBlock() {

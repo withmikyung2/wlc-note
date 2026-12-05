@@ -2,8 +2,6 @@ import { S, render } from './app.js';
 import { t, L, getLang } from './i18n.js';
 import { esc, api, fmtDT, fmtDate, fmtMoney, refConversions, localTz, toast, safeHref } from './util.js';
 
-const PURPOSES = ['study', 'daily', 'work', 'friends', 'travel', 'family', 'culture', 'hobby'];
-const FORMATS = ['group', 'private', 'recorded'];
 
 export const userTz = () => S.user?.timezone || localTz();
 
@@ -23,73 +21,26 @@ export function sessionTimes(iso, baseTz) {
     ${mine !== baseTz ? `<div class="small">${esc(t('local_time'))}: ${esc(fmtDT(iso, mine))} <span class="muted">(${esc(mine)})</span></div>` : ''}`;
 }
 
-function courseCard(c) {
+function courseCard(c, i) {
   const open = c.sections.filter((s) => s.purchasable).length;
+  const count = c.sessionCount ? `${c.sessionCount}${getLang() === 'ko' ? t('times') : ' ' + t('times')}` : t('tbd');
   return `<article class="card course-card">
-    <div class="row">${c.formats.map((f) => `<span class="badge">${esc(formatLabel(f))}</span>`).join('')}</div>
+    <div class="course-no" aria-hidden="true">0${i + 1}</div>
     <h3>${esc(L(c.title))}</h3>
     <p class="muted">${esc(L(c.summary))}</p>
-    <div class="meta">${esc(t('d_level'))}: ${esc(L(c.level))}</div>
-    <div class="meta">${esc(t('d_price'))}: ${priceHtml(c, { withRef: false })}</div>
-    <div class="meta">${open ? `<span class="badge green">${esc(t('apply'))} · ${open}</span>` : `<span class="badge">${esc(t('r_schedule_tbd'))}</span>`}</div>
-    <div class="actions"><a class="btn outline block" href="#/courses/${encodeURIComponent(c.slug)}">${esc(t('view_detail'))}<span class="sr-only">: ${esc(L(c.title))}</span></a></div>
+    <dl class="mini">
+      <dt>${esc(t('d_level'))}</dt><dd>${esc(L(c.level))}</dd>
+      <dt>${esc(t('d_count'))}</dt><dd>${esc(count)}</dd>
+      <dt>${esc(t('d_price'))}</dt><dd>${priceHtml(c, { withRef: false })}</dd>
+    </dl>
+    <div class="actions">
+      ${open ? `<span class="badge green">${esc(t('apply'))} · ${open}</span>` : `<span class="badge">${esc(t('r_schedule_tbd'))}</span>`}
+      <a class="btn block" href="#/courses/${encodeURIComponent(c.slug)}">${esc(t('view_detail'))}<span class="sr-only">: ${esc(L(c.title))}</span></a>
+    </div>
   </article>`;
 }
 
-// ── 과정 추천: 수준·목적·속도(·방식) 기준. 나이는 사용하지 않음 ──
-export function recommend({ level, purpose, pace, format }) {
-  const lv = Number(level);
-  const scored = S.boot.courses.map((c) => {
-    let score = 0;
-    const why = [];
-    if (lv >= c.levelMin && lv <= c.levelMax) { score += 3; why.push('reco_reason_level'); } else if (lv < c.levelMin) score -= 6; else score -= 2;
-    if (purpose && c.purposes.includes(purpose)) { score += 3; why.push('reco_reason_purpose'); }
-    if (format && c.formats.includes(format)) score += 2;
-    if (pace === 'slow' && (c.formats.includes('recorded') || c.formats.includes('private') || c.category === 'senior')) { score += 1; why.push('reco_reason_pace'); }
-    if (pace === 'fast' && c.formats.includes('private')) { score += 1; why.push('reco_reason_pace'); }
-    if (lv === 0 && c.slug === 'hangul-first-steps') { score += 5; why.unshift('reco_reason_hangul'); }
-    if (c.category === 'private' && !(format === 'private' || pace === 'fast')) score -= 2;
-    return { c, score, why };
-  }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
-  return scored.slice(0, 3);
-}
-
-export function recoForm(prefix = 'reco') {
-  const opt = (name, value, label, checked) => `<label class="option"><input type="radio" name="${name}" value="${esc(value)}" ${checked ? 'checked' : ''} required><span>${esc(label)}</span></label>`;
-  return `<form data-form="reco" class="stack" id="${prefix}-form">
-    <fieldset style="border:0;padding:0;margin:0"><legend class="legend">${esc(t('level_q'))}</legend>
-      <div class="options">${[0, 1, 2, 3, 4].map((n) => opt('level', n, t('lv' + n))).join('')}</div></fieldset>
-    <fieldset style="border:0;padding:0;margin:0"><legend class="legend">${esc(t('purpose_q'))}</legend>
-      <div class="options">${PURPOSES.map((p) => opt('purpose', p, t('p_' + p))).join('')}</div></fieldset>
-    <fieldset style="border:0;padding:0;margin:0"><legend class="legend">${esc(t('pace_q'))}</legend>
-      <div class="options">${['slow', 'standard', 'fast'].map((p) => opt('pace', p, t('pace_' + p))).join('')}</div></fieldset>
-    <fieldset style="border:0;padding:0;margin:0"><legend class="legend">${esc(t('format_q'))} <span class="opt-tag">(${esc(t('optional'))})</span></legend>
-      <div class="options">${FORMATS.map((f) => `<label class="option"><input type="radio" name="format" value="${f}"><span>${esc(formatLabel(f))}</span></label>`).join('')}</div></fieldset>
-    <div><button class="btn" type="submit">${esc(t('reco_btn'))}</button></div>
-    <div id="${prefix}-result" aria-live="polite"></div>
-  </form>`;
-}
-
-export function recoResult(list) {
-  return `<div class="card" style="background:var(--green-soft)">
-    <h3>${esc(t('reco_result'))}</h3>
-    <div class="grid g3">${list.map(({ c, why }) => `<div class="card course-card">
-      <h3>${esc(L(c.title))}</h3>
-      <ul class="plain small">${[...new Set(why)].map((w) => `<li>${esc(t(w))}</li>`).join('')}</ul>
-      <div class="actions row"><a class="btn small" href="#/courses/${encodeURIComponent(c.slug)}">${esc(t('view_detail'))}</a></div>
-    </div>`).join('')}</div>
-    <p class="small muted" style="margin-top:12px">※ ${esc(t('reco_note'))}</p>
-  </div>`;
-}
-
 export const forms = {
-  async reco(form, fd) {
-    const list = recommend({ level: fd.get('level'), purpose: fd.get('purpose'), pace: fd.get('pace'), format: fd.get('format') });
-    const box = form.querySelector('[id$="-result"]');
-    box.innerHTML = recoResult(list);
-    box.querySelector('h3')?.setAttribute('tabindex', '-1');
-    box.querySelector('h3')?.focus();
-  },
   async inquiry(form, fd) {
     await api('POST', '/api/public/inquiries', { email: fd.get('email'), subject: fd.get('subject'), body: fd.get('body'), kind: fd.get('kind') });
     form.reset();
@@ -97,21 +48,6 @@ export const forms = {
     form.querySelector('.form-ok').textContent = t('help_sent');
   }
 };
-
-function sectionRows() {
-  const rows = [];
-  for (const c of S.boot.courses) for (const s of c.sections) rows.push({ c, s });
-  if (!rows.length) return `<div class="card"><p class="muted">${esc(t('no_sections'))} ${esc(t('tbd'))}</p></div>`;
-  return `<div class="table-wrap"><table>
-    <thead><tr><th scope="col">${esc(t('nav_courses'))}</th><th scope="col">${esc(t('d_format'))}</th><th scope="col">${esc(t('d_start'))}</th><th scope="col">${esc(t('d_cap'))}</th><th scope="col"></th></tr></thead>
-    <tbody>${rows.map(({ c, s }) => `<tr>
-      <td><strong>${esc(L(c.title))}</strong><div class="small muted">${esc(L(s.label))}</div></td>
-      <td>${esc(formatLabel(s.format))}</td>
-      <td>${s.sessions[0] ? sessionTimes(s.sessions[0].startsAt, s.timezone) : esc(t('tbd'))}</td>
-      <td>${s.purchasable ? `${esc(t('seats_left'))} ${s.remaining}${esc(t('seats'))}` : s.blockedReasons.map((r) => `<span class="badge warn">${esc(reasonText(r))}</span>`).join(' ')}</td>
-      <td><a class="btn small outline" href="#/courses/${encodeURIComponent(c.slug)}">${esc(t('view_detail'))}</a></td>
-    </tr>`).join('')}</tbody></table></div>`;
-}
 
 function inquiryForm(kind = 'general', subject = '') {
   return `<form data-form="inquiry" class="card" novalidate>
@@ -145,58 +81,40 @@ function teacherCards() {
     </div></article>`).join('');
 }
 
+function howSteps() {
+  return `<ol class="flow">${[1, 2, 3].map((n) => `<li><strong>${esc(t('how_' + n))}</strong><p class="muted small">${esc(t('how_' + n + 'd'))}</p></li>`).join('')}</ol>`;
+}
+
+function courseGrid() {
+  return `<div class="grid g3">${S.boot.courses.map(courseCard).join('')}</div>`;
+}
+
+// 홈: 첫 화면 → 과정 3개 → 신청 3단계 → 자주 묻는 질문. 이 네 가지만 둠
 export function home() {
   const s = S.boot.settings;
-  const easy = document.documentElement.classList.contains('easy');
   const notices = S.boot.notices.length ? `<div class="banner info" role="note"><strong>${esc(L(S.boot.notices[0].title))}</strong> — ${esc(L(S.boot.notices[0].body))}</div>` : '';
-  const hero = `<section class="hero" aria-labelledby="hero-title">
-      <div>
-        <p class="eyebrow">${esc(getLang() === 'en' ? s.site_name_en : s.site_name_ko)}</p>
-        <h1 id="hero-title">${esc(L({ ko: s.tagline_ko, en: s.tagline_en }))}</h1>
-        <p class="lead">${esc(L({ ko: s.intro_ko, en: s.intro_en }))}</p>
-        <div class="row" style="margin-top:20px"><a class="btn" href="#/trial">${esc(t('cta_trial'))}</a><a class="btn outline" href="#/courses">${esc(t('cta_find'))}</a></div>
-      </div>
-      <div class="hero-card" aria-hidden="true">
-        <div class="big">안녕하세요.</div>
-        <p class="muted">an-nyeong-ha-se-yo · Hello</p>
-        <div class="big" style="font-size:1.6rem">만나서 반갑습니다.</div>
-        <p class="muted">man-na-seo ban-gap-seum-ni-da · Nice to meet you</p>
-      </div>
-    </section>`;
-  const audience = `<div class="grid g2">
-      <article class="card"><h3>${esc(t('youth_title'))}</h3><p class="muted">${esc(t('youth_desc'))}</p></article>
-      <article class="card"><h3>${esc(t('senior_title'))}</h3><p class="muted">${esc(t('senior_desc'))}</p></article>
-    </div>`;
-  const purposeCards = `<section class="block" aria-labelledby="h-purpose"><div class="section-head"><h2 id="h-purpose">${esc(t('home_purpose_title'))}</h2><p>${esc(t('home_purpose_desc'))}</p></div>
-      ${audience}<div class="grid g3" style="margin-top:16px">${S.boot.courses.map(courseCard).join('')}</div></section>`;
-  if (easy) {
-    return `<div class="wrap">${notices}${hero}${purposeCards}
-      <section class="block"><h2>${esc(t('home_faq_title'))}</h2>${faqList(3)}<a class="btn outline" href="#/help">${esc(t('easy_help'))}</a></section></div>`;
-  }
-  return `<div class="wrap">${notices}${hero}${purposeCards}
-    <section class="block" aria-labelledby="h-reco"><div class="section-head"><h2 id="h-reco">${esc(t('home_reco_title'))}</h2><p>${esc(t('home_reco_desc'))}</p></div>
-      <div class="card">${recoForm('home')}</div></section>
-    <section class="block" aria-labelledby="h-how"><div class="section-head"><h2 id="h-how">${esc(t('home_how_title'))}</h2></div>
-      <ol class="flow">${[1, 2, 3, 4].map((n) => `<li><strong>${esc(t('how_' + n))}</strong><p class="muted small">${esc(t('how_' + n + 'd'))}</p></li>`).join('')}</ol>
-      <div class="grid g3" style="margin-top:16px">${FORMATS.map((f) => `<div class="card"><h3>${esc(formatLabel(f))}</h3><p class="muted small">${esc(t('fmt_' + f + '_d'))}</p></div>`).join('')}</div></section>
-    <section class="block" aria-labelledby="h-teacher"><div class="section-head"><h2 id="h-teacher">${esc(t('home_teacher_title'))}</h2></div>${teacherCards()}</section>
-    <section class="block" aria-labelledby="h-sched"><div class="section-head"><h2 id="h-sched">${esc(t('home_sched_title'))}</h2></div>${sectionRows()}</section>
-    <section class="block" aria-labelledby="h-faq"><div class="section-head"><h2 id="h-faq">${esc(t('home_faq_title'))}</h2></div>${faqList(5)}</section>
-    <section class="block" aria-labelledby="h-contact"><div class="section-head"><h2 id="h-contact">${esc(t('home_contact_title'))}</h2></div>
-      <div class="grid g2">${inquiryForm()}<div class="card"><h3>${esc(t('org'))}</h3>${orgInfo()}</div></div></section>
+  return `<div class="wrap">${notices}
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="eyebrow">${esc(getLang() === 'en' ? s.site_name_en : s.site_name_ko)}</p>
+      <h1 id="hero-title">${esc(L({ ko: s.tagline_ko, en: s.tagline_en }))}</h1>
+      <p class="lead">${esc(L({ ko: s.intro_ko, en: s.intro_en }))}</p>
+      <ul class="tags" aria-label="${esc(t('h_courses'))}">${t('for_tags').split('|').map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="row"><a class="btn" href="#/courses">${esc(t('hero_courses'))}</a><a class="btn outline" href="#/how">${esc(t('nav_how'))}</a></div>
+    </section>
+    <section class="block" aria-labelledby="h-courses"><div class="section-head"><h2 id="h-courses">${esc(t('h_courses'))}</h2><p>${esc(t('h_courses_d'))}</p></div>${courseGrid()}</section>
+    <section class="block" aria-labelledby="h-how"><div class="section-head"><h2 id="h-how">${esc(t('h_how'))}</h2></div>${howSteps()}</section>
+    <section class="block" aria-labelledby="h-faq"><div class="section-head"><h2 id="h-faq">${esc(t('home_faq_title'))}</h2></div>${faqList(3)}
+      <p><a class="btn outline" href="#/help">${esc(t('more_faq'))}</a></p></section>
   </div>`;
 }
 
-function orgInfo() {
-  const s = S.boot.settings;
-  const rows = [['org', s.org_name], ['rep', s.representative], ['addr', s.address], ['contact_email', s.contact_email], ['phone', s.phone]];
-  return `<dl class="facts">${rows.map(([k, v]) => `<dt>${esc(t(k))}</dt><dd>${v ? esc(v) : `<span class="muted">${esc(t('org_pending'))}</span>`}</dd>`).join('')}</dl>`;
+export function courses() {
+  return `<div class="wrap"><h1>${esc(t('h_courses'))}</h1><p class="lead muted">${esc(t('h_courses_d'))}</p>${courseGrid()}</div>`;
 }
 
-export function courses() {
-  return `<div class="wrap"><h1>${esc(t('nav_courses'))}</h1><p class="muted">${esc(t('home_purpose_desc'))}</p>
-    <div class="grid g3">${S.boot.courses.map(courseCard).join('')}</div>
-    <section class="block"><h2>${esc(t('home_reco_title'))}</h2><div class="card">${recoForm('courses')}</div></section></div>`;
+export function how() {
+  return `<div class="wrap"><h1>${esc(t('h_how'))}</h1>${howSteps()}
+    <div class="row" style="margin-top:24px"><a class="btn" href="#/courses">${esc(t('hero_courses'))}</a><a class="btn outline" href="#/help">${esc(t('more_faq'))}</a></div></div>`;
 }
 
 export function courseDetail({ slug }) {
@@ -206,45 +124,51 @@ export function courseDetail({ slug }) {
   const purchasable = c.sections.filter((s) => s.purchasable);
   const count = c.sessionCount ? `${c.sessionCount}${getLang() === 'ko' ? t('times') : ' ' + t('times')}` : t('tbd');
   const mins = c.minutesPerSession ? `${t('per')} ${c.minutesPerSession}${t('minutes')}` : t('tbd');
+  const firstSection = c.sections.find((s) => s.sessions.length);
   const sectionsHtml = c.sections.length ? c.sections.map((s) => `<div class="card">
       <div class="row between"><h3>${esc(L(s.label) || formatLabel(s.format))}</h3><span class="badge">${esc(formatLabel(s.format))}</span></div>
-      <p>${esc(t('capacity'))} ${s.capacity} · ${esc(t('seats_left'))} ${s.remaining}${esc(t('seats'))}
+      <p class="small">${esc(t('capacity'))} ${s.capacity} · ${esc(t('seats_left'))} ${s.remaining}${esc(t('seats'))}
         ${s.enrollDeadline ? ` · ~${esc(fmtDate(s.enrollDeadline, s.timezone))}` : ''}</p>
-      ${s.sessions.length ? `<details><summary>${esc(t('schedule'))} (${s.sessions.length})</summary><ol class="lessons">${s.sessions.map((x) => `<li>${sessionTimes(x.startsAt, s.timezone)}</li>`).join('')}</ol></details>`
+      ${s.sessions.length ? `<div>${esc(t('d_start'))}: ${sessionTimes(s.sessions[0].startsAt, s.timezone)}</div>
+        <details><summary>${esc(t('schedule'))} (${s.sessions.length})</summary><ol class="lessons">${s.sessions.map((x) => `<li>${sessionTimes(x.startsAt, s.timezone)}</li>`).join('')}</ol></details>`
         : `<p class="muted">${esc(t('r_schedule_tbd'))}</p>`}
       <div class="row" style="margin-top:10px">${s.purchasable
-        ? `<a class="btn small" href="#/apply?course=${encodeURIComponent(c.slug)}&section=${s.id}">${esc(t('apply'))}</a>`
+        ? `<a class="btn" href="#/apply?course=${encodeURIComponent(c.slug)}&section=${s.id}">${esc(t('apply'))}</a>`
         : s.blockedReasons.map((r) => `<span class="badge warn">${esc(reasonText(r))}</span>`).join(' ')}</div>
-    </div>`).join('') : `<p class="muted">${esc(t('no_sections'))} ${esc(t('tbd'))}</p>`;
-  const firstSection = c.sections.find((s) => s.sessions.length);
+    </div>`).join('') : `<div class="card"><p class="muted">${esc(t('no_sections'))} ${esc(t('tbd'))}</p></div>`;
   return `<div class="wrap">
     <p><a href="#/courses">← ${esc(t('nav_courses'))}</a></p>
     <h1>${esc(L(c.title))}</h1>
     <p class="lead muted">${esc(L(c.summary))}</p>
-    <div class="row" style="margin:16px 0 24px">
-      <a class="btn outline" href="#/trial">${esc(t('cta_trial'))}</a>
-      <a class="btn outline" href="#/help?kind=consult&course=${encodeURIComponent(c.slug)}">${esc(t('consult'))}</a>
-      ${purchasable.length ? `<a class="btn" href="#/apply?course=${encodeURIComponent(c.slug)}">${esc(t('apply'))}</a>`
-        : `<button class="btn" type="button" disabled aria-describedby="why-blocked">${esc(t('apply'))}</button>`}
+    <div class="quick">
+      <div><span>${esc(t('d_level'))}</span><b>${esc(L(c.level))}</b></div>
+      <div><span>${esc(t('d_format'))}</span><b>${c.formats.map((f) => esc(formatLabel(f))).join(' · ')}</b></div>
+      <div><span>${esc(t('d_count'))}</span><b>${esc(count)} · ${esc(mins)}</b></div>
+      <div><span>${esc(t('d_price'))}</span><b>${priceHtml(c)}</b></div>
     </div>
     ${purchasable.length ? '' : `<div class="banner warn" id="why-blocked">${esc(t('blocked_pay'))}</div>`}
-    <div class="card"><dl class="facts">
-      <dt>${esc(t('d_level'))}</dt><dd>${esc(L(c.level))}</dd>
-      <dt>${esc(t('d_pre'))}</dt><dd>${esc(L(c.prerequisites))}</dd>
-      <dt>${esc(t('d_goals'))}</dt><dd><ul class="plain">${goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></dd>
-      <dt>${esc(t('d_lessons'))}</dt><dd><ol class="lessons">${c.lessons.map((l) => `<li>${esc(L(l.title))}</li>`).join('')}</ol></dd>
-      <dt>${esc(t('d_teacher'))}</dt><dd>${c.instructor ? `<a href="#/teacher">${esc(L(c.instructor.name))}</a>` : esc(t('tbd'))}</dd>
-      <dt>${esc(t('d_format'))}</dt><dd>${c.formats.map((f) => esc(formatLabel(f))).join(' · ')}</dd>
-      <dt>${esc(t('d_count'))}</dt><dd>${esc(count)} · ${esc(mins)}</dd>
-      <dt>${esc(t('d_start'))}</dt><dd>${firstSection ? sessionTimes(firstSection.sessions[0].startsAt, firstSection.timezone) : esc(t('tbd'))}</dd>
-      <dt>${esc(t('d_tz'))}</dt><dd>${firstSection ? esc(firstSection.timezone) : esc(t('tbd'))} · ${esc(t('local_time'))}: ${esc(userTz())}</dd>
-      <dt>${esc(t('d_cap'))}</dt><dd>${c.sections.length ? c.sections.map((s) => `${esc(L(s.label) || formatLabel(s.format))}: ${s.purchasable ? `${esc(t('seats_left'))} ${s.remaining}/${s.capacity}` : s.blockedReasons.map(reasonText).map(esc).join(', ')}`).join('<br>') : esc(t('tbd'))}</dd>
-      <dt>${esc(t('d_price'))}</dt><dd>${priceHtml(c)}</dd>
-      <dt>${esc(t('d_materials'))}</dt><dd>${esc(L(c.materials)) || esc(t('tbd'))}</dd>
-      <dt>${esc(t('d_refund'))}</dt><dd style="white-space:pre-line">${esc(L(c.refundPolicy)) || `<span class="badge warn">${esc(t('r_refund_policy_tbd'))}</span>`}</dd>
-    </dl></div>
-    <section class="block"><h2>${esc(t('home_sched_title'))}</h2><div class="stack">${sectionsHtml}</div></section>
+    <div class="grid g2">
+      <section class="card"><h2 class="h3">${esc(t('course_goals'))}</h2><ul class="plain">${goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>
+        <p class="small muted" style="margin-top:12px">${esc(t('d_pre'))}: ${esc(L(c.prerequisites))}</p></section>
+      <section class="card"><h2 class="h3">${esc(t('course_lessons'))}</h2><ol class="lessons">${c.lessons.map((l) => `<li>${esc(L(l.title))}</li>`).join('')}</ol></section>
+    </div>
+    <section class="block" aria-labelledby="h-sec"><h2 id="h-sec">${esc(t('pick_section'))}</h2><div class="stack">${sectionsHtml}</div></section>
+    <details class="faq more"><summary>${esc(t('more_info'))}</summary>
+      <dl class="facts">
+        <dt>${esc(t('d_teacher'))}</dt><dd>${c.instructor ? `<a href="#/teacher">${esc(L(c.instructor.name))}</a>` : esc(t('tbd'))}</dd>
+        <dt>${esc(t('d_tz'))}</dt><dd>${firstSection ? esc(firstSection.timezone) : esc(t('tbd'))} · ${esc(t('local_time'))}: ${esc(userTz())}</dd>
+        <dt>${esc(t('d_materials'))}</dt><dd>${esc(L(c.materials)) || esc(t('tbd'))}</dd>
+        <dt>${esc(t('d_refund'))}</dt><dd style="white-space:pre-line">${esc(L(c.refundPolicy)) || `<span class="badge warn">${esc(t('r_refund_policy_tbd'))}</span>`}</dd>
+      </dl>
+      <p><a href="#/help?kind=consult&course=${encodeURIComponent(c.slug)}">${esc(t('consult'))}</a></p>
+    </details>
   </div>`;
+}
+
+function orgInfo() {
+  const s = S.boot.settings;
+  const rows = [['org', s.org_name], ['rep', s.representative], ['addr', s.address], ['contact_email', s.contact_email], ['phone', s.phone]];
+  return `<dl class="facts">${rows.map(([k, v]) => `<dt>${esc(t(k))}</dt><dd>${v ? esc(v) : `<span class="muted">${esc(t('org_pending'))}</span>`}</dd>`).join('')}</dl>`;
 }
 
 export function teacher() {
@@ -254,8 +178,6 @@ export function teacher() {
 export function help(params, q) {
   const course = S.boot.courses.find((c) => c.slug === q.get('course'));
   return `<div class="wrap"><h1>${esc(t('help_title'))}</h1>
-    <section class="block"><h2>${esc(t('help_how'))}</h2>
-      <ol class="flow">${[1, 2, 3, 4].map((n) => `<li><strong>${esc(t('how_' + n))}</strong><p class="muted small">${esc(t('how_' + n + 'd'))}</p></li>`).join('')}</ol></section>
     <section class="block"><h2>${esc(t('home_faq_title'))}</h2>${faqList()}</section>
     <section class="block" id="contact"><h2>${esc(t('help_contact'))}</h2>
       <div class="grid g2">${inquiryForm(q.get('kind') || 'general', course ? `[${L(course.title)}] ${t('consult')}` : '')}

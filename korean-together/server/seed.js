@@ -4,10 +4,10 @@ import { getSettings, setSetting } from './db.js';
 export const DEFAULT_SETTINGS = {
   site_name_ko: '한국어로 잇다',
   site_name_en: 'Korean Together',
-  tagline_ko: '한국어로 대화하고, 새로운 일상을 연결하세요.',
-  tagline_en: 'Talk in Korean, connect to a new everyday life.',
-  intro_ko: '자격을 갖춘 한국어 선생님과 함께, 나의 속도에 맞춰 배우는 온라인 한국어 수업.',
-  intro_en: 'Online Korean classes with a qualified Korean teacher, at your own pace.',
+  tagline_ko: '한국어로, 나의 다음 무대를 잇다.',
+  tagline_en: 'Korean that connects you to what comes next.',
+  intro_ko: '유학·워킹홀리데이·취업·한국 친구 사귀기. 해외에 사는 청년을 위한 실시간 온라인 한국어 수업입니다.',
+  intro_en: 'Study abroad, working holiday, a job, Korean friends. Live online Korean classes for young adults living outside Korea.',
   org_name: '',
   representative: '',
   business_reg_no: '',
@@ -25,7 +25,8 @@ export const DEFAULT_SETTINGS = {
   reference_rates: {}
 };
 
-const C = (o) => ({ formats: ['group', 'private'], level_min: 0, level_max: 4, ...o });
+// 해외 청년 대상 공개 과정은 3개. 나머지는 관리자 화면에서 '공개'로 바꿀 수 있도록 draft로 둠
+const C = (o) => ({ formats: ['group', 'private'], level_min: 0, level_max: 4, status: 'published', ...o });
 
 const COURSES = [
   C({
@@ -45,7 +46,7 @@ const COURSES = [
   C({
     slug: 'everyday-korean', sort: 2, category: 'general', level_min: 1, level_max: 2,
     purposes: ['daily', 'friends', 'travel', 'family'],
-    title_ko: '생활 한국어', title_en: 'Everyday Korean',
+    title_ko: '생활 한국어 회화', title_en: 'Everyday Korean Conversation',
     summary_ko: '장보기, 길 묻기, 약속 잡기처럼 매일 쓰는 표현을 대화로 익힙니다.',
     summary_en: 'Practise the phrases you use every day: shopping, directions, making plans.',
     level_ko: '초급 (한글을 읽을 수 있는 분)', level_en: 'Beginner (can read Hangul)',
@@ -59,7 +60,7 @@ const COURSES = [
   C({
     slug: 'campus-work-life', sort: 3, category: 'youth', level_min: 1, level_max: 4,
     purposes: ['study', 'work', 'friends', 'daily'],
-    title_ko: '청년 생활·학교·직장 한국어', title_en: 'Korean for Campus, Work & Life',
+    title_ko: '유학·취업 한국어', title_en: 'Korean for Study & Work',
     summary_ko: '유학 생활, 수업 참여, 아르바이트·직장, 친구 관계에 필요한 실용 한국어를 배웁니다.',
     summary_en: 'Practical Korean for studying abroad, classes, part-time jobs and work, and friendships.',
     level_ko: '초급~중급 (수준 확인 후 반 배정)', level_en: 'Beginner–intermediate (placement after level check)',
@@ -70,7 +71,7 @@ const COURSES = [
       ['직장 높임말', 'Workplace honorifics'], ['이메일과 메시지', 'Emails and messages'], ['발표하기', 'Giving a presentation'], ['나의 계획 말하기', 'Talking about my plans']]
   }),
   C({
-    slug: 'travel-family-hobby', sort: 4, category: 'senior', level_min: 0, level_max: 3,
+    status: 'draft', slug: 'travel-family-hobby', sort: 4, category: 'senior', level_min: 0, level_max: 3,
     purposes: ['travel', 'family', 'hobby', 'culture'],
     title_ko: '시니어 여행·가족·취미 한국어', title_en: 'Korean for Travel, Family & Hobbies',
     summary_ko: '여행, 가족과의 대화, 문화와 취미를 주제로 천천히 반복하며 배웁니다. 나이와 상관없이 같은 목적을 가진 분이라면 누구나 참여할 수 있습니다.',
@@ -83,7 +84,7 @@ const COURSES = [
       ['교통과 길 찾기', 'Transport and directions'], ['음식 주문', 'Ordering food'], ['나의 취미', 'My hobbies'], ['사진으로 이야기하기', 'Telling stories with photos']]
   }),
   C({
-    slug: 'culture-conversation', sort: 5, category: 'culture', level_min: 2, level_max: 4,
+    status: 'draft', slug: 'culture-conversation', sort: 5, category: 'culture', level_min: 2, level_max: 4,
     purposes: ['culture', 'friends', 'hobby', 'daily'],
     title_ko: '한국 문화와 대화', title_en: 'Korean Culture & Conversation',
     summary_ko: '명절, 음식, 드라마·음악, 예절 등 한국 문화를 주제로 생각을 나누는 대화 수업입니다.',
@@ -96,7 +97,7 @@ const COURSES = [
       ['한국의 도시와 여행지', 'Cities and destinations'], ['세대와 가족', 'Generations and family'], ['요즘 한국', 'Korea today'], ['나의 문화 소개 발표', 'Presenting my own culture']]
   }),
   C({
-    slug: 'private-tailored', sort: 6, category: 'private', level_min: 0, level_max: 4,
+    status: 'draft', slug: 'private-tailored', sort: 6, category: 'private', level_min: 0, level_max: 4,
     formats: ['private'], purposes: ['study', 'daily', 'work', 'friends', 'travel', 'family', 'culture', 'hobby'],
     title_ko: '1:1 맞춤 한국어', title_en: '1:1 Tailored Korean',
     summary_ko: '수준 확인과 상담을 바탕으로 학습 목표와 속도를 함께 정하는 개인 수업입니다.',
@@ -110,9 +111,9 @@ const COURSES = [
 ];
 
 const FAQS = [
-  ['수준 확인 결과는 공식 성적인가요?', 'Is the level check an official score?',
-    '아닙니다. 사이트의 수준 확인은 과정 선택을 돕는 학습 안내용이며, 공식 한국어 능력 인증이나 시험 성적이 아닙니다.',
-    'No. The level check only helps you choose a course. It is not an official Korean proficiency certificate or test score.'],
+  ['내 수준에 맞는 과정을 모르겠어요.', 'I am not sure which course fits my level.',
+    '한글을 처음 배우면 \'한글 첫걸음\', 한글을 읽을 수 있으면 \'생활 한국어 회화\', 학교·직장에서 쓸 한국어가 필요하면 \'유학·취업 한국어\'를 고르세요. 그래도 모르겠으면 문의를 남겨 주세요.',
+    'New to Hangul: Hangul First Steps. Can read Hangul: Everyday Korean Conversation. Need Korean for school or work: Korean for Study & Work. Still unsure? Send us a message.'],
   ['나이에 따라 반이 정해지나요?', 'Are classes grouped by age?',
     '아닙니다. 한국어 수준, 학습 목적, 희망 속도를 기준으로 과정을 추천합니다.',
     'No. Courses are recommended by your Korean level, learning goal and preferred pace.'],
@@ -139,13 +140,13 @@ export function seed(db) {
 
   if (db.prepare('SELECT COUNT(*) n FROM courses').get().n === 0) {
     const ins = db.prepare(`INSERT INTO courses(slug, sort, category, title_ko, title_en, summary_ko, summary_en, level_ko, level_en,
-      prerequisites_ko, prerequisites_en, goals_ko, goals_en, formats, purposes, level_min, level_max, materials_ko, materials_en)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+      prerequisites_ko, prerequisites_en, goals_ko, goals_en, formats, purposes, level_min, level_max, materials_ko, materials_en, status)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const lesson = db.prepare('INSERT INTO lessons(course_id, no, title_ko, title_en) VALUES (?,?,?,?)');
     for (const c of COURSES) {
       const r = ins.run(c.slug, c.sort, c.category, c.title_ko, c.title_en, c.summary_ko, c.summary_en, c.level_ko, c.level_en,
         c.prerequisites_ko, c.prerequisites_en, JSON.stringify(c.goals_ko), JSON.stringify(c.goals_en), JSON.stringify(c.formats),
-        JSON.stringify(c.purposes), c.level_min, c.level_max, c.materials_ko || '', c.materials_en || '');
+        JSON.stringify(c.purposes), c.level_min, c.level_max, c.materials_ko || '', c.materials_en || '', c.status);
       c.lessons.forEach(([ko, en], i) => lesson.run(r.lastInsertRowid, i + 1, ko, en));
       if (c.slug === 'hangul-first-steps') {
         const ri = db.prepare('INSERT INTO review_items(course_id, lesson_no, prompt, choices, answer) VALUES (?,?,?,?,?)');

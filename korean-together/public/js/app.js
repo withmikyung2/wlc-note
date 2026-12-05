@@ -1,14 +1,13 @@
 import { t, L, setLang, getLang } from './i18n.js';
 import { esc, api, local, toast, errText } from './util.js';
 import * as pub from './views-public.js';
-import * as trial from './trial.js';
 import * as apply from './apply.js';
 import * as my from './my.js';
 import * as account from './account.js';
 
 export const S = { boot: null, user: null, route: { path: '/', parts: [], query: new URLSearchParams() } };
 
-const modules = [pub, trial, apply, my, account];
+const modules = [pub, apply, my, account];
 const actions = Object.assign({}, ...modules.map((m) => m.actions || {}));
 const forms = Object.assign({}, ...modules.map((m) => m.forms || {}));
 
@@ -16,7 +15,7 @@ const ROUTES = [
   ['/', pub.home, 'nav_home'],
   ['/courses', pub.courses, 'nav_courses'],
   ['/courses/:slug', pub.courseDetail, 'nav_courses'],
-  ['/trial', trial.view, 'nav_trial'],
+  ['/how', pub.how, 'nav_how'],
   ['/teacher', pub.teacher, 'nav_teacher'],
   ['/apply', apply.view, 'nav_apply'],
   ['/my', my.view, 'nav_my'],
@@ -50,30 +49,28 @@ function matchRoute(route) {
   return { view: pub.notFound, nav: null, params: {} };
 }
 
-const NAV = [['/', 'nav_home'], ['/courses', 'nav_courses'], ['/trial', 'nav_trial'], ['/teacher', 'nav_teacher'], ['/apply', 'nav_apply'], ['/my', 'nav_my'], ['/help', 'nav_help']];
+// 공개 메뉴는 과정 소개와 신청에 필요한 것만 둠. 나의 학습은 로그인한 뒤에만 보임
+const NAV = [['/courses', 'nav_courses'], ['/how', 'nav_how'], ['/help', 'nav_help']];
 
 function header(activeNav) {
   const name = getLang() === 'en' ? S.boot.settings.site_name_en : S.boot.settings.site_name_ko;
-  const sub = getLang() === 'en' ? S.boot.settings.site_name_ko : S.boot.settings.site_name_en;
   const large = document.documentElement.classList.contains('large');
-  const easy = document.documentElement.classList.contains('easy');
+  const link = (href, key) => `<a href="#${href}" ${activeNav === key ? 'aria-current="page"' : ''}>${esc(t(key))}</a>`;
   return `
     <div class="wrap">
-      <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true">잇</span><span>${esc(name)}<small>${esc(sub)}</small></span></a>
-      <div class="toggles" role="group" aria-label="${esc(t('t_large'))} / ${esc(t('t_easy'))}">
+      <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true">잇</span><span>${esc(name)}</span></a>
+      <nav class="nav" aria-label="Main">
+        ${NAV.map(([href, key]) => link(href, key)).join('')}
+        ${S.user ? link('/my', 'nav_my') : ''}
+      </nav>
+      <div class="toggles">
         <button class="chip-btn" type="button" data-act="lang" lang="${getLang() === 'ko' ? 'en' : 'ko'}" aria-label="${esc(t('t_lang_label'))}">${esc(t('t_lang'))}</button>
         <button class="chip-btn" type="button" data-act="large" aria-pressed="${large}">${esc(t('t_large'))}</button>
-        <button class="chip-btn" type="button" data-act="easy" aria-pressed="${easy}">${esc(t('t_easy'))}</button>
         ${S.user
           ? `<button class="chip-btn" type="button" data-act="logout">${esc(t('logout'))}</button>`
-          : `<a class="chip-btn" href="#/login" style="display:inline-flex;align-items:center;text-decoration:none">${esc(t('login'))}</a>`}
+          : `<a class="chip-btn" href="#/login">${esc(t('login'))}</a>`}
+        <a class="btn small" href="#/apply">${esc(t('nav_apply'))}</a>
       </div>
-      <nav class="nav" aria-label="Main">
-        ${NAV.map(([href, key]) => `<a href="#${href}" ${activeNav === key ? 'aria-current="page"' : ''}>${esc(t(key))}</a>`).join('')}
-      </nav>
-      <nav class="easy-nav" aria-label="Simple">
-        <a href="#/courses">${esc(t('easy_find'))}</a><a href="#/my">${esc(t('easy_my'))}</a><a href="#/help">${esc(t('easy_help'))}</a>
-      </nav>
     </div>`;
 }
 
@@ -143,7 +140,6 @@ Object.assign(actions, {
   skip() { const m = document.getElementById('main'); m.focus(); m.scrollIntoView(); },
   lang() { const l = getLang() === 'ko' ? 'en' : 'ko'; setLang(l); local.set('kt-lang', l); render({ keepFocus: true }).then(() => document.querySelector('[data-act="lang"]')?.focus()); },
   large(el) { const on = !document.documentElement.classList.contains('large'); document.documentElement.classList.toggle('large', on); local.set('kt-large', on); el.setAttribute('aria-pressed', on); },
-  easy() { const on = !document.documentElement.classList.contains('easy'); document.documentElement.classList.toggle('easy', on); local.set('kt-easy', on); render({ keepFocus: true }).then(() => document.querySelector('[data-act="easy"]')?.focus()); },
   async logout() { await api('POST', '/api/auth/logout').catch(() => {}); S.user = null; go('#/'); }
 });
 
@@ -196,7 +192,6 @@ async function start() {
   const prefLang = local.get('kt-lang') || ((navigator.language || 'ko').toLowerCase().startsWith('ko') ? 'ko' : 'en');
   setLang(prefLang);
   document.documentElement.classList.toggle('large', !!local.get('kt-large'));
-  document.documentElement.classList.toggle('easy', !!local.get('kt-easy'));
   try {
     S.boot = await loadBoot();
   } catch {
