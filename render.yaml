@@ -1,0 +1,42 @@
+# Render 배포 설정 (Blueprint) — 한국어로 잇다 · Korean Together
+# Render 대시보드 → New → Blueprint → 이 저장소를 고르면 아래 설정대로 서버가 만들어집니다.
+# 자세한 순서: korean-together/docs/DEPLOY_RENDER.md
+services:
+  - type: web
+    name: korean-together
+    runtime: node
+    rootDir: korean-together
+    region: singapore
+    # 가입·신청·결제 기록을 저장할 디스크가 필요하므로 유료 플랜(Starter 이상)이 필요합니다.
+    plan: starter
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: DATABASE_PATH
+        value: /var/data/korean-together.db
+      # 결제서비스 계약 전까지는 test(실제 결제 없음). 계약 후 toss 등으로 바꾸고 키를 넣습니다.
+      - key: PAYMENT_MODE
+        value: test
+      - key: ADMIN_REQUIRE_MFA
+        value: "true"
+      - key: SEAT_HOLD_MINUTES
+        value: "15"
+      # 이메일 발송 서비스 연결 전에는 none (발송된 것처럼 표시하지 않음)
+      - key: EMAIL_PROVIDER
+        value: none
+      # 첫 관리자 계정: 처음 배포할 때 Render 화면에서 직접 입력 (저장소에는 넣지 않음)
+      - key: INITIAL_ADMIN_EMAIL
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false

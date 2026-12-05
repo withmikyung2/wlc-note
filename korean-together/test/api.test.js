@@ -335,3 +335,21 @@ test('약관·개인정보 처리방침 미게시 시 결제 차단', async () =
   assert.ok(sec.blockedReasons.includes('legal_tbd'));
   await admin('PUT', '/api/admin/settings', { privacy_ko: '테스트 처리방침' });
 });
+
+test('배포 설정: 상태 확인 주소, 프록시 뒤 접속자 IP, 첫 관리자 계정은 관리자가 없을 때만 생성', async () => {
+  const { createApp, loadConfig, clientIp, ensureInitialAdmin } = await import('../server/app.js');
+  const cfg = loadConfig({ DATABASE_PATH: ':memory:', PORT: '0', RENDER_EXTERNAL_URL: 'https://kt.onrender.com', TRUST_PROXY: 'true',
+    INITIAL_ADMIN_EMAIL: 'Owner@Example.org', INITIAL_ADMIN_PASSWORD: 'owner-pass-123' });
+  assert.equal(cfg.publicBaseUrl, 'https://kt.onrender.com');
+  const fake = { headers: { 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }, socket: { remoteAddress: '10.0.0.1' } };
+  assert.equal(clientIp(fake, cfg), '203.0.113.7');
+  assert.equal(clientIp(fake, { trustProxy: false }), '10.0.0.1', '프록시 설정 없으면 헤더를 믿지 않음');
+  const a = createApp(cfg);
+  await new Promise((r) => a.server.listen(0, r));
+  const r = await fetch(`http://127.0.0.1:${a.server.address().port}/api/health`);
+  assert.equal(r.status, 200);
+  const admins = a.db.prepare("SELECT email FROM users WHERE role = 'admin'").all();
+  assert.deepEqual(admins.map((x) => x.email), ['owner@example.org']);
+  assert.equal(ensureInitialAdmin(a.db, { ...cfg, initialAdminEmail: 'other@example.org' }), null, '이미 관리자가 있으면 만들지 않음');
+  a.server.close();
+});

@@ -54,7 +54,7 @@ export function registerSite(router, ctx) {
     if (!EMAIL_RE.test(email)) fail(400, 'invalid_email');
     const subject = str(body.subject, 200), text = str(body.body, 4000);
     if (!subject || !text) fail(400, 'missing_fields');
-    checkRateLimit('inq:' + (req.socket.remoteAddress || ''), { max: 10, windowMs: 3600e3 });
+    checkRateLimit('inq:' + ctx.clientIp(req), { max: 10, windowMs: 3600e3 });
     const kind = ['general', 'consult', 'trial', 'refund', 'tech'].includes(body.kind) ? body.kind : 'general';
     db.prepare('INSERT INTO inquiries(user_id, email, kind, subject, body) VALUES (?,?,?,?,?)').run(user?.id ?? null, email, kind, subject, text);
     return { ok: true };
@@ -66,7 +66,7 @@ export function registerSite(router, ctx) {
     if (!EMAIL_RE.test(email)) fail(400, 'invalid_email');
     validatePassword(body.password);
     if (!body.agreeTerms || !body.agreePrivacy) fail(400, 'consent_required');
-    checkRateLimit('signup:' + (req.socket.remoteAddress || ''), { max: 20, windowMs: 3600e3 });
+    checkRateLimit('signup:' + ctx.clientIp(req), { max: 20, windowMs: 3600e3 });
     if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) fail(409, 'email_taken');
     const r = db.prepare('INSERT INTO users(email, password_hash, display_name, timezone) VALUES (?,?,?,?)')
       .run(email, hashPassword(body.password), str(body.displayName, 80), str(body.timezone, 60));

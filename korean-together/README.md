@@ -52,6 +52,10 @@ ADMIN_PASSWORD='10자이상비밀번호' npm run create-admin -- admin@example.c
 `npm run export-static`은 공개 데이터 스냅숏(`public/data/public-snapshot.json`)을 만듭니다.
 `public/` 폴더를 GitHub Pages 등에 올리면 과정 소개는 볼 수 있고, 회원가입·신청·결제는 동작하지 않는다는 안내가 화면에 표시됩니다.
 
+## 배포
+
+Render에 올리는 순서는 [`docs/DEPLOY_RENDER.md`](docs/DEPLOY_RENDER.md)에 있습니다. 설정 파일은 저장소 맨 위 `render.yaml`입니다.
+
 ## 문서
 
 - [관리자 이용 안내](docs/ADMIN_GUIDE.md)
