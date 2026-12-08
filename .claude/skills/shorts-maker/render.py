@@ -13,6 +13,12 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 W, H = 1080, 1920
 NAVY, BLUE, LIGHT, PALE, WHITE = (31, 56, 100), (46, 117, 182), (222, 234, 246), (242, 247, 252), (255, 255, 255)
 BG_MAP = {"navy": NAVY, "pale": PALE, "white": WHITE}
+# palettes: dark bg / light bg / accent / text colours on light scenes
+PALETTES = {
+    "blue": {"navy": NAVY, "pale": PALE, "white": WHITE, "accent": BLUE, "head_light": NAVY, "kick_dark": (170, 210, 245), "kick_light": BLUE},
+    "sunset": {"navy": (46, 34, 44), "pale": (250, 244, 236), "white": (255, 255, 255), "accent": (214, 112, 58),
+               "head_light": (70, 38, 28), "kick_dark": (250, 200, 160), "kick_light": (196, 96, 44)},
+}
 BOLD = "/usr/share/fonts/truetype/nanum/NanumSquareB.ttf"
 SR = 44100
 
@@ -38,23 +44,24 @@ def ctext(d, y, text, f, fill, stroke=0):
 
 
 def scene_image(spec, idx, scene, photos):
-    bg = BG_MAP[scene.get("bg", "pale")]
+    pal = PALETTES[spec.get("palette", "blue")]
+    bg = pal[scene.get("bg", "pale")]
     img = photos[scene["photo"]].copy().convert("RGBA")
-    veil_a = 185 if bg == NAVY else (225 if bg == PALE else 200)
+    veil_a = 185 if scene.get("bg") == "navy" else (225 if scene.get("bg") == "pale" else 200)
     img = Image.alpha_composite(img, Image.new("RGBA", (W, H), bg + (veil_a,))).convert("RGB")
     d = ImageDraw.Draw(img)
-    dark = bg == NAVY
-    h_col = WHITE if dark else NAVY
+    dark = scene.get("bg", "pale") == "navy"
+    h_col = WHITE if dark else pal["head_light"]
     b_col = WHITE if dark else (30, 30, 30)
-    k_col = (170, 210, 245) if dark else BLUE
-    d.rectangle([0, 0, W, 14], fill=BLUE)
+    k_col = pal["kick_dark"] if dark else pal["kick_light"]
+    d.rectangle([0, 0, W, 14], fill=pal["accent"])
     n = len(spec["scenes"])
     for i in range(n):
         x0 = 90 + i * 115
-        col = WHITE if (dark and i == idx) else (BLUE if i == idx else ((60, 90, 130) if dark else LIGHT))
+        col = WHITE if (dark and i == idx) else (pal["accent"] if i == idx else ((60, 90, 130) if dark else LIGHT))
         d.ellipse([x0, 110, x0 + 26, 136], fill=col)
     ctext(d, 560, scene["kicker"], ImageFont.truetype(BOLD, 46), k_col)
-    d.rectangle([W / 2 - 70, 636, W / 2 + 70, 644], fill=BLUE)
+    d.rectangle([W / 2 - 70, 636, W / 2 + 70, 644], fill=pal["accent"])
     head = scene["head"]
     hf = fit_font(d, max(head, key=len), 110, 940)
     y = 700
